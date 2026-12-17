@@ -81,3 +81,27 @@ func TestNodeTokensFindKind(t *testing.T) {
 	assert.Equal(t, State_end, kinds[1].Kind)
 	assert.Empty(t, slices.Collect(tokens.FindKinds()))
 }
+
+// TestNodeTokensFindType checks that tokens can be looked up via the generated
+// token types, and that Before and After narrow a lookup down to a position.
+func TestNodeTokensFindType(t *testing.T) {
+	f := test.New(t, CreateServices())
+	doc := f.Parse(lightSwitch).AssertNoErrors()
+
+	states := test.FindAll[State](doc)
+	require.Len(t, states, 2)
+	state := states[0]
+	tokens := state.Tokens()
+
+	name := state.NameToken()
+	assert.Same(t, name, tokens.FindType(Token_ID))
+	assert.Nil(t, tokens.FindType(Token_WS))
+
+	stateKeyword := tokens.FindKeyword("state")
+	assert.Same(t, stateKeyword, tokens.Before(name.Range.Start).FindLastKind(State_state))
+	assert.Nil(t, tokens.Before(name.Range.Start).FindLastKeyword("end"))
+
+	following := tokens.After(stateKeyword.Range.End)
+	require.NotEmpty(t, following)
+	assert.Same(t, name, following[0])
+}
